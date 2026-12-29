@@ -41,7 +41,7 @@ otelcol.processor.batch "default" {
 // 使用 Loki 原生 OTLP 接口保留 trace_id、span_id 和 severity_text 等结构化元数据
 otelcol.exporter.otlphttp "loki" {
   client {
-    endpoint = "http://fba_loki:3100/otlp"
+    endpoint = sys.env("LOKI_ENDPOINT")
   }
 }
 
@@ -55,19 +55,8 @@ otelcol.exporter.prometheus "default" {
 // 负责将指标数据推送到 Prometheus 服务器
 prometheus.remote_write "prom_server" {
   endpoint {
-    url = "http://fba_prometheus:9090/api/v1/write"
+    url = sys.env("PROMETHEUS_ENDPOINT")
   }
-}
-
-// Prometheus 自身指标抓取
-// 监控 Prometheus 服务器本身的运行状态
-prometheus.scrape "prometheus" {
-	targets = [{
-		__address__ = "fba_prometheus:9090",
-	}]
-	forward_to      = [prometheus.remote_write.prom_server.receiver]
-	job_name        = "fba_prometheus"
-	scrape_interval = "15s"
 }
 
 // FastAPI 后端服务指标抓取
@@ -111,7 +100,7 @@ prometheus.scrape "fba_celery_exporter" {
 // 将链路追踪数据发送到 Grafana Tempo
 otelcol.exporter.otlp "tempo" {
   client {
-    endpoint = "fba_tempo:4317"
+    endpoint = sys.env("TEMPO_ENDPOINT")
     tls {
         insecure = true
     }

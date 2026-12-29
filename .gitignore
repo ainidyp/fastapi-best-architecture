@@ -10,8 +10,12 @@ venv/
 logs/
 .claude/
 .serena/
-.agents/
+/.agents/*
+!/.agents/skills/
 .superpowers/
 superpowers/
 .codegraph/
 .pi/
+/deploy/.env.server
+/front/*
+!/front/.gitkeep

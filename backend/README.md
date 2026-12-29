@@ -1,18 +1,7 @@
-# FastAPI Best Architecture - Backend
+# FastAPI Best Architecture · Backend
 
-## Docker
+Run commands from the repository root. The deployment guide covers Docker Compose, the standalone API container, external PostgreSQL, Redis and RabbitMQ, and telemetry through Alloy.
 
-1. Make sure you're at the root of the project
-2. Run the following Docker command to build container:
-
-   ```shell
-   docker build -f Dockerfile -t fba_backend_independent .
-   ```
-
-3. Start container
-
-   Native boot needs to change `127.0.0.1` in `.env` to `host.docker.internal`
-
-   ```shell
-   docker run -d -p 8000:8000 --name fba_server fba_backend_independent
-   ```
+- [Deployment and operations · 部署与运行](../docs/deployment.md)
+- [Local development · 本地开发](../docs/development.md)
+- [Backend architecture · 整体架构](../docs/architecture.md)

@@ -1,84 +1,60 @@
-<div align="center">
-
-<img alt="Logo 包含了 FBA 三个字母抽象结合，形成了一个类似从地面扩散投影上来的闪电" width="320" src="https://wu-clan.github.io/picx-images-hosting/logo/fba.png">
-
 # FastAPI Best Architecture
 
-企业级后端架构解决方案
+[English](README.md) · 简体中文
 
-简体中文 | [English](./README.md)
+一个基于 FastAPI 的模块化单体后端，适用于需要账号管理、权限控制和后台任务的业务系统。内置应用与插件共用一个 API 服务，耗时工作和定时任务由独立的 Celery 进程执行。
 
-[![GitHub](https://img.shields.io/github/license/fastapi-practices/fastapi_best_architecture)](https://github.com/fastapi-practices/fastapi_best_architecture/blob/master/LICENSE)
-[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/downloads/)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16.0%2B-%23336791)
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-%23778877)
-[![Pydantic v2](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/pydantic/pydantic/main/docs/badge/v2.json)](https://pydantic.dev)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
-![Docker](https://img.shields.io/badge/Docker-%232496ED?logo=docker&logoColor=white)
-[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?logo=discord&logoColor=white)](https://discord.com/invite/yNN3wTbVAC)
-![Discord](https://img.shields.io/discord/1185035164577972344)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/fastapi-practices/fastapi_best_architecture)
+## 主要功能
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/22450?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-22450" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/22450/daily?language=Python" alt="fastapi-practices%2Ffastapi-best-architecture | Trendshift" width="250" height="55"/></a>
-</p>
+- **系统管理**　管理用户、部门、角色和菜单，通过操作权限和数据规则控制访问范围。
+- **任务管理**　维护调度计划，手动触发任务，查看 Worker 注册信息和执行结果。
+- **插件扩展**　向已有路由组添加功能，或由插件自行组织接口。仓库包含参数配置、数据字典、通知公告、邮件验证码和 OAuth2 登录插件。
+- **运行监控**　查看登录和操作日志、在线会话及服务器状态。容器部署支持通过 Alloy 向监控平台发送日志、指标和链路。
 
-</div>
+## 技术栈
 
-## 三层架构
+| 用途 | 技术 |
+| --- | --- |
+| API 与实时通信 | Python 3.12+、FastAPI、Pydantic、Granian、Socket.IO |
+| 数据与迁移 | PostgreSQL、SQLAlchemy、Alembic |
+| 缓存与任务 | Redis、Celery、RabbitMQ、Flower |
+| 环境与部署 | uv、Docker Compose、Nginx、OpenTelemetry、Grafana Alloy |
 
-mvc 架构作为常规设计模式，在 python web 中很常见，但是三层架构更令人着迷
+## 项目结构
 
-但请注意，我们并没有传统的多 app （微服务）目录结构（django、springBoot...），而是自以为是的目录结构，如果您不喜欢这种模式，可以对其进行任意改造！
+```text
+backend/
+├── app/         内置的 Admin 和 Task 应用
+├── plugin/      插件机制与插件实现
+├── core/        配置和应用装配
+├── common/      公共组件
+├── database/    数据库与 Redis 连接
+└── middleware/  请求中间件
+front/           Nginx 提供的前端构建产物
+deploy/          容器、代理与采集配置
+docs/            项目文档
+```
 
-| 工作流程 | java           | fastapi_best_architecture |
-|------|----------------|---------------------------|
-| 视图   | controller     | api                       |
-| 数据传输 | dto            | schema                    |
-| 业务逻辑 | service + impl | service                   |
-| 数据访问 | dao / mapper   | crud                      |
-| 模型   | model / entity | model                     |
+## 快速开始
 
-## 帮助
+使用 Docker Compose 请参阅[部署与运行](docs/deployment.md)。将前端构建产物放入 `front/`，Nginx 通过 8000 端口提供页面并将 `/api/` 请求转发到 FastAPI。以下步骤直接运行 API，不经过 Nginx。
 
-更多详情请查看 [官方文档](https://fastapi-practices.github.io/fastapi_best_architecture_docs/)
+准备 Python 3.12 或更高版本、uv、一个可建表的 PostgreSQL 开发库和开发专用 Redis。在仓库根目录安装依赖。
 
-## 赞助商
+```sh
+uv sync --locked
+```
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <a href="https://claude.uy/home">
-          <img src="https://purple-sun-4f5a.wuyao1243.workers.dev/" alt="Claude.uy" width="400">
-        </a>
-      </td>
-    </tr>
-  </table>
-</div>
+首次使用时，将 [backend/.env.example](backend/.env.example) 复制为 `backend/.env`。保留已有配置，设置 `ENVIRONMENT=dev`、数据库与 Redis 连接参数，并为 `TOKEN_SECRET_KEY` 生成独立密钥。默认数据库名为 `fba`，可通过 `DATABASE_SCHEMA` 修改。
 
-## 贡献者
+```sh
+uv run fba run
+```
 
-<a href="https://github.com/fastapi-practices/fastapi_best_architecture/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=fastapi-practices/fastapi_best_architecture"/>
-</a>
+打开 [Swagger UI](http://127.0.0.1:8000/docs) 或 [OpenAPI JSON](http://127.0.0.1:8000/openapi)。开发 API 默认监听 `127.0.0.1:8000`。
 
-## 特别鸣谢
+启动会更新 Redis 中的插件状态，并在已有数据库中创建缺失表。需要初始账号和菜单时，请先阅读[本地开发](docs/development.md)。`fba init` 会重建表。后台任务需要单独启动 Worker，定时任务还需要 Beat。
 
-- [FastAPI](https://fastapi.tiangolo.com/)
-- [Pydantic](https://docs.pydantic.dev/latest/)
-- [SQLAlchemy](https://docs.sqlalchemy.org/en/20/)
-- [Casbin](https://casbin.org/zh/)
-- [Ruff](https://beta.ruff.rs/docs/)
-- ...
+## 项目文档
 
-## 互动
-
-[Discord](https://wu-clan.github.io/homepage/)
-
-## 许可证
-
-本项目由 [MIT](https://github.com/fastapi-practices/fastapi_best_architecture/blob/master/LICENSE) 许可证的条款进行许可
-
-[![Stargazers over time](https://starchart.cc/fastapi-practices/fastapi_best_architecture.svg?variant=adaptive)](https://starchart.cc/fastapi-practices/fastapi_best_architecture)
+[文档导航](docs/README.md) · [整体架构](docs/architecture.md) · [本地开发](docs/development.md) · [基础框架](docs/framework.md) · [内置应用](docs/applications.md) · [插件体系](docs/plugins.md) · [部署与运行](docs/deployment.md)
