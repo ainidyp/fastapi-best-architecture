@@ -3,8 +3,12 @@ name: ci
 on:
   push:
     branches:
-      - master
+      - main
+      - develop
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -16,6 +20,8 @@ jobs:
       fail-fast: false
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -24,11 +30,9 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: |
-          uv sync --only-group lint
+        run: uv sync --locked --only-group lint --python ${{ matrix.python-version }}
 
       - name: Run lint
         run: |
           source .venv/bin/activate
-          chmod 755 backend/scripts/lint.sh
-          ./backend/scripts/lint.sh
+          bash backend/scripts/lint.sh
