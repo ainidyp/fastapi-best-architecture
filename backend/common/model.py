@@ -12,7 +12,7 @@ from backend.core.conf import settings
 from backend.utils.snowflake import snowflake
 from backend.utils.timezone import timezone
 
-# 通用 Mapped 类型主键, 需手动添加，参考以下使用方式
+# 根据 DATABASE_PK_MODE 选择数据库自增主键或应用生成的雪花 ID
 # MappedBase -> id: Mapped[id_key]
 # DataClassBase && Base -> id: Mapped[id_key] = mapped_column(init=False)
 id_key = Annotated[
@@ -27,8 +27,6 @@ id_key = Annotated[
         comment='主键 ID',
     )
     if PrimaryKeyType.autoincrement == settings.DATABASE_PK_MODE
-    # 雪花算法 Mapped 类型主键
-    # 详情：https://fastapi-practices.github.io/fastapi_best_architecture_docs/backend/reference/pk.html
     else mapped_column(
         BigInteger,
         primary_key=True,

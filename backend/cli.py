@@ -213,10 +213,6 @@ async def auto_init() -> None:
 async def init(db: AsyncSession, redis: RedisCli) -> None:
     """交互式初始化数据库表结构和数据"""
     panel_content = _build_db_config_panel_content()
-    pk_details = panel_content.from_markup(
-        '[link=https://docs.fba.wu-clan.cc/fastapi_best_architecture_docs/backend/reference/pk.html]（了解详情）[/]'
-    )
-    panel_content.append(pk_details)
     panel_content.append('\n\n【Redis 配置】', style='bold green')
     panel_content.append('\n\n  • 主机：')
     panel_content.append(f'{settings.REDIS_HOST}:{settings.REDIS_PORT}', style='yellow')
@@ -292,12 +288,6 @@ def run(host: str, port: int, reload: bool, workers: int) -> None:  # ruff:ignor
         panel_content.append(f'\n\n📖 Swagger 文档: {docs_url}', style='bold magenta')
         panel_content.append(f'\n📚 Redoc   文档: {redoc_url}', style='bold magenta')
         panel_content.append(f'\n📡 OpenAPI JSON: {openapi_url}', style='bold magenta')
-
-    panel_content.append('\n🌐 架构官方文档: ', style='bold magenta')
-    panel_content.append('https://docs.fba.wu-clan.cc/fastapi_best_architecture_docs/')
-
-    panel_content.append('\n\n赞助商：', style='bold yellow')
-    panel_content.append('Claude.uy', style='link https://claude.uy/home')
 
     console.print(Panel(panel_content, title=f'fba (v{__version__})', border_style='purple', padding=(1, 2)))
     granian.Granian(

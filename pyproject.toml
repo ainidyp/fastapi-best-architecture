@@ -38,7 +38,7 @@ dependencies = [
   "packaging>=26.4",
   "prometheus-client>=0.27.0",
   "psutil>=7.2.2",
-  # https://github.com/fastapi-practices/fastapi_best_architecture/issues/887
+  # 为兼容 Celery 的数据库结果后端，固定 psycopg 版本
   "psycopg[binary]==3.2.10",
   "pwdlib>=0.3.1",
   "py-ip2region>=3.0.6",

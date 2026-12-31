@@ -192,8 +192,7 @@ def register_middleware(app: FastAPI) -> None:
         ),
     )
 
-    # CORS
-    # https://github.com/fastapi-practices/fastapi-best-architecture/pull/789/changes
+    # HTTP 500 响应的跨域头由 register_exception() 中的异常处理器补充
     # https://github.com/open-telemetry/opentelemetry-python-contrib/issues/4031
     if settings.MIDDLEWARE_CORS:
         app.add_middleware(

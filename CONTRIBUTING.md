@@ -9,10 +9,10 @@
 
 2. Installation and setup
 
-   Clone your forked repository:
+   Replace `YOUR-USERNAME` with your GitHub username and clone your fork.
 
    ```shell
-   git clone https://github.com/<your account>/fastapi_best_architecture.git
+   git clone https://github.com/YOUR-USERNAME/fastapi-best-architecture.git
    ```
 
    Go to the root directory of the project, open the terminal, and run the following command:

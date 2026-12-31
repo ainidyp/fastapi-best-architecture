@@ -1,7 +1,6 @@
 ## 任务介绍
 
-当前任务使用 Celery
-实现，实施方案请查看 [#225](https://github.com/fastapi-practices/fastapi-best-architecture/discussions/225)
+后台任务由 Celery Worker 执行，定时任务由 Beat 投递。任务控制、计划管理和结果查询见[任务管理](../../../docs/applications.md#task-任务管理)。
 
 使用 `fba celery worker` 启动 gevent Worker。同步任务在 greenlet 中执行，异步任务通过 `TaskBase` 和 `run_await` 复用同一原生线程上的 asyncio 事件循环。任务函数可以直接使用 `async def`，无需额外包装
 
