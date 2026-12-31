@@ -1,6 +1,6 @@
 # 内置应用
 
-`backend/app/router.py` 将 Admin 和 Task 的路由挂载到同一 FastAPI 应用。下文使用默认前缀 `/api/v1`。开发环境可通过 [Swagger UI](http://127.0.0.1:8000/docs) 查看当前实例的参数和响应模型。
+`backend/app/router.py` 将 Admin 和 Task 的路由挂载到同一 FastAPI 应用。下文使用默认前缀 `/api/v1`。开发环境可通过 Swagger UI 查看当前实例的接口、参数和响应模型，访问地址见[文档导航](README.md)。
 
 ## Admin 系统管理
 

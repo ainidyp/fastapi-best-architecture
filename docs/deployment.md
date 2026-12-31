@@ -28,7 +28,16 @@ flowchart LR
     Alloy --> Store["Loki / Prometheus / Tempo"]
 ```
 
-Compose 在独立的 `fba_network` 中运行后端服务，由 Docker 自动分配子网。PostgreSQL、Redis、RabbitMQ 和监控平台由外部环境提供。Docker Desktop 上通过 `host.docker.internal` 访问宿主机已发布的端口。
+仓库提供的 Compose 配置在独立的 `fba_network` 中运行后端服务，由 Docker 自动分配子网。服务之间通过容器服务名和容器端口通信。下文的地址及端口以仓库配置为例，外部连接和主机端口按目标环境设置。
+
+## 外部资源
+
+- **PostgreSQL**　确认目标数据库已存在。应用账号需要相应的读写权限，创建缺失表或执行迁移时还需具备相应的结构变更权限。`DATABASE_SCHEMA` 在本项目中指定数据库名。
+- **Redis**　准备可用的连接地址、认证信息及逻辑库。应用装配时就会连接 Redis 并更新插件缓存。
+- **RabbitMQ**　准备目标 Virtual Host（vhost），为使用它的账号授予所需的配置、写入和读取权限。Celery 和 Celery Exporter 应连接同一消息代理及 vhost。
+- **监控平台**　按日志、指标和链路分别配置 Alloy 可访问的接收地址，见[监控连接](#监控连接)。
+
+在 Docker Desktop 上，容器可以通过 `host.docker.internal` 访问宿主机已发布的端口。连接其他主机时使用容器能够访问的域名或 IP 地址。
 
 ## 准备部署文件
 
@@ -44,9 +53,50 @@ Compose 在独立的 `fba_network` 中运行后端服务，由 Docker 自动分�
 首次部署时将 `deploy/.env.server.example` 复制为 `deploy/.env.server`，填写实际数据库、Redis、RabbitMQ 凭据和独立的 `TOKEN_SECRET_KEY`。已有配置直接沿用。实际配置不随 Git 或后端镜像分发。
 
 - 开发环境使用 `ENVIRONMENT=dev`。要连接当前 Compose 配套的消息代理和采集器，设置 `CELERY_BROKER=rabbitmq`、`GRAFANA_METRICS_ENABLE=true` 和 `GRAFANA_OTLP_GRPC_ENDPOINT=fba_alloy:4317`。生产模式强制启用 RabbitMQ 和遥测，并关闭 OpenAPI。
-- 核对 `.env.server` 和 Compose 中 `wait-for-it` 的目标。当前分别使用宿主机的 5432、6379 和 5672 端口。`CE_BROKER_URL` 默认引用同一组 RabbitMQ 连接字段和默认 vhost。凭据含 URL 特殊字符或使用其他 vhost 时，按实际值填写编码后的连接串。
-- 确认目标库存在。API 启动会创建缺失表，已有表的结构升级和数据变更需单独处理。`fba init` 会重建表，详见[数据库准备与迁移](development.md)。
-- 在独立前端工程中编译，将 `dist/` **里面的文件和目录**放入 `front/`。确认存在 `front/index.html` 和 `front/assets/`。更新前端只需替换构建产物，无需重建后端镜像。目录为空时仍可访问代理路径，首页需等构建产物就位。
+- 将 Compose 中 `wait-for-it` 的等待地址与 `.env.server` 中的实际连接目标对齐。仓库示例使用宿主机的 5432、6379 和 5672 端口，分别连接 PostgreSQL、Redis 和 RabbitMQ。
+- 模板中的 `CE_BROKER_URL` 引用 RabbitMQ 用户名、密码、主机、端口和 `CELERY_RABBITMQ_VHOST`。填写目标环境的连接字段后，核对 Exporter 使用的 URL。若用户名、密码或 vhost 含 URL 保留字符，在连接串中对相应部分进行 URL 编码。
+- 在独立前端工程中编译，将 `dist/` 的内容放入 `front/`。确认存在 `front/index.html` 和 `front/assets/`。更新前端只需替换构建产物，无需重建后端镜像。目录为空时仍可访问代理路径。
+
+## 容器内的数据库操作
+
+API 启动时会在已有数据库中创建缺失的表。需要首次导入预置数据或升级已有库时，在启动服务前按下列情况选择操作。常规启动可直接进入[启动与访问](#启动与访问)。
+
+Compose 将 `deploy/.env.server` 挂载到 API 容器内的 `/fba/backend/.env`。以下命令通过一次性容器调用项目 CLI，使用这份部署配置。宿主机的 `uv run fba` 默认读取本机的 `backend/.env`，两者可能连接不同的数据库。
+
+从仓库根目录构建目标版本的 API 镜像。若需迁移，构建前确认 `backend/alembic/versions/` 中的脚本齐全，该目录默认被 Git 忽略。一次性命令会跳过服务启动时的连接等待，请先确认外部资源可用。
+
+```sh
+docker compose build fba_server
+```
+
+### 首次导入预置数据
+
+> `init` 会清理相关 Redis 缓存、删除并重建表，再执行初始化 SQL。只在需要预置数据且允许重建的环境执行。确认提示中的数据库、主键模式和 Redis 目标后再继续。
+
+```sh
+docker compose run --rm --no-deps -w /fba fba_server python -c "from backend.cli import main; main()" init
+```
+
+初始化后核对表结构和所需的账号、菜单及插件数据。初始化不登记 Alembic 版本。
+
+### 已有库升级
+
+先比较数据库登记的版本和镜像中的迁移版本：
+
+```sh
+docker compose run --rm --no-deps -w /fba fba_server python -c "from backend.cli import main; main()" alembic current
+docker compose run --rm --no-deps -w /fba fba_server python -c "from backend.cli import main; main()" alembic heads
+```
+
+若已有表但没有版本记录，先核实实际结构和已执行的数据变更，再确定升级起点。
+
+确认备份、迁移顺序和应用兼容性后，将下方的 `<目标版本>` 替换为已核实的版本号，在获准升级的目标库执行：
+
+```sh
+docker compose run --rm --no-deps -w /fba fba_server python -c "from backend.cli import main; main()" alembic upgrade --revision "<目标版本>"
+```
+
+升级后再次执行 `alembic current`，核对存量数据及受影响的读写操作。
 
 ## 启动与访问
 
@@ -58,7 +108,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Compose 只发布两个端口。Nginx 监听主机 8000，FastAPI 直连使用 8001。端口和日志目录直接在 `docker-compose.yml` 中维护。对外部署时按需限制直连端口的访问，并核对 Flower 认证设置。
+仓库的 Compose 配置默认发布两个主机端口，8000 映射到 Nginx 的 80，8001 映射到 FastAPI 的 8001。端口和日志目录在 `docker-compose.yml` 中维护。对外部署时按需限制直连端口的访问，并核对 Flower 认证设置。
 
 | 请求地址 | 处理方式 |
 | --- | --- |
@@ -76,7 +126,7 @@ API 和 Worker 在内部网络通过 `fba_alloy:4317` 发送遥测。Alloy 还�
 
 监控平台迁移时，调整 Compose 的 `fba_alloy.environment`：
 
-| 配置项 | 当前目标 |
+| 配置项 | 仓库示例地址 |
 | --- | --- |
 | `LOKI_ENDPOINT` | `http://host.docker.internal:3100/otlp` |
 | `PROMETHEUS_ENDPOINT` | `http://host.docker.internal:9090/api/v1/write` |

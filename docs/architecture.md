@@ -25,7 +25,9 @@ flowchart LR
     Worker -->|业务读写与任务结果| PG
 ```
 
-图中展示后端进程之间的关系。直接运行 API 时，开发配置默认使用 Redis 传递任务。Compose 开发环境和生产环境使用 RabbitMQ。通过 Compose 部署时，Nginx 在同一端口提供前端页面、API、Socket.IO、上传文件和 Flower 的访问入口，详见[部署与运行](deployment.md)。
+Celery 支持 Redis 和 RabbitMQ 作为消息代理。开发模式下由 `CELERY_BROKER` 选择，框架默认使用 Redis，仓库的 Compose 配置模板指定 RabbitMQ。生产模式下框架强制使用 RabbitMQ。
+
+通过 Compose 部署时，Nginx 在同一端口提供前端页面、API、Socket.IO、上传文件和 Flower 的访问入口，详见[部署与运行](deployment.md)。
 
 ## 源码布局
 
