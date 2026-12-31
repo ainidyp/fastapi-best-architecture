@@ -92,7 +92,7 @@ uv run fba run
 
 ## 测试与代码检查
 
-收集 `backend/` 下的测试会加载 `backend/conftest.py`，导入应用并访问 Redis。`TestClient` 启动时仍会访问默认数据库。请求会话使用 `<DATABASE_SCHEMA>_test`，例如 `fba_test`。运行前确认默认库、测试库与 Redis 均可用于测试，并为测试库准备表、数据和测试账号。
+收集 `backend/` 下的测试会加载 `backend/conftest.py`，装配应用并更新 Redis 中的插件状态。只有通过 `get_db` 和 `get_db_transaction` 注入的会话会切换到 `<DATABASE_SCHEMA>_test`，例如 `fba_test`。`TestClient` 启动时仍会访问默认库。JWT 用户缓存未命中时会从默认库读取用户，登录日志和操作日志也可能通过独立的 `async_db_session` 写入默认库。运行前确认默认库、测试库与 Redis 均可用于测试，并为测试库准备表、数据和测试账号。
 
 ```sh
 uv run pytest backend/app/admin/tests/api_v1/test_auth.py

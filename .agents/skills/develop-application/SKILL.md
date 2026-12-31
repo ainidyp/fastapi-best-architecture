@@ -1,172 +1,195 @@
 ---
 name: develop-application
-description: 开发、扩展、修复或重构内置应用和业务模块。适用于从新应用设计到已有功能的接口、数据读写、规则、任务及测试调整。
+description: 在 backend/app 中创建或维护内置业务应用，开发接口、业务规则、数据读写和后台操作。适用于需求明确的功能开发、修复与重构。
 ---
 
 # 内置应用开发
 
-内置应用位于 `backend/app/<application>/`，负责一组相关的业务操作以及这些操作维护的数据。
+已有功能从本次要改变的操作入手。例如，角色列表增加筛选条件，沿 `get_roles_paginated` 找到查询参数、Service 传参和 DAO 的查询表达式。只调整筛选时，模型和路由挂载可以沿用。
 
-## 应用职责与内部组织
+新功能按业务对象和规则的归属选择位置。Admin 维护用户、角色等系统数据，Task 维护调度计划和任务结果。需要独立维护一组新业务时，在 `backend/app/` 下建立应用包。
 
-新建应用时，从使用者需要完成的业务流程识别核心对象、相互关系和状态变化。明确哪些信息由本应用维护，哪些由其他应用提供。将共同维护一个对象及其规则的操作组织在相应模块中。其他模块需要读取数据或发起变更时，通过维护方的公开方法调用。
+## 组织业务代码
 
-同一业务可以有不同入口。路由、命令和任务各自接收输入、管理执行上下文，并调用所属 Service 执行业务规则。已有公开能力能直接完成的操作，可以由入口直接调用。
+以 `backend/app/admin/` 的角色管理为例，按功能需要选用以下位置。
 
-调整已有功能时，从受影响的入口确认要改变的行为及其调用方。例如增加列表筛选条件时，沿查询参数找到实际查询语句，核对筛选后的记录和总数。若涉及字段、索引或约束变化，同步处理相应的数据库结构。
-
-## 代码组织与命名
-
-目录和文件按业务对象或功能命名。下表中 `*` 代表业务名称，文件和实例通常用小写字母与下划线，类名用大驼峰。按实际职责选用相应位置。
-
-| 常用位置 | 命名与职责 |
+| 位置 | 代码如何组织 |
 | --- | --- |
-| `api/router.py` | 汇总应用路由 |
-| `api/v1/*.py`、`api/v1/<group>/*.py` | 路由函数说明动作和对象，如 `get_item`、`create_item`。声明请求依赖并返回结果 |
-| `schema/*.py` | 类型名体现操作和用途，如 `CreateItemParam`、`GetItemDetail` |
-| `service/*_service.py` | `ItemService` 维护条目的业务规则，调用方使用 `item_service` |
-| `crud/crud_*.py` | `CRUDItem` 封装条目读写，调用方使用 `item_dao` |
-| `model/*.py` | ORM 类按实体命名，如 `Item`，定义表、字段、关联和约束 |
+| `api/v1/sys/role.py` | `get_roles_paginated`、`create_role` 等路由函数接收 HTTP 输入、声明权限和会话依赖、返回结果 |
+| `schema/role.py` | `RoleQueryParam`、`CreateRoleParam`、`GetRoleDetail` 分别描述查询、创建和详情契约 |
+| `service/role_service.py` | `RoleService` 维护业务规则，调用方使用模块实例 `role_service` |
+| `crud/crud_role.py` | `CRUDRole` 封装数据库操作，调用方使用 `role_dao` |
+| `model/role.py` | `Role` 定义表、字段和约束，模型包导出实体和关联表 |
 
-结合调用处判断名称是否清楚。`item_service.create` 已经说明创建的对象，按名称查询时用 `item_dao.get_by_name` 表明查询条件。参数和变量名称区分数据的作用，例如 `item_id` 标识单个条目，`item_ids` 表示一组标识。
+按业务动作命名公开方法。`role_service.update_role_menu` 表达要完成的操作，`role_dao.get_by_name` 表达查询依据。少量参数可直接传值。输入契约与操作的字段、含义和可写范围一致时可直接传入 Schema。内部计算和集成所用的类型放在使用它们的模块。
 
-独立功能按职责命名文件或包，公开方法表达调用方要完成的动作。例如查询树形数据时，业务操作确定可见范围，`get_tree_data(records)` 负责组织父子关系。简单处理可以直接写在调用处。
+路由、命令和任务各自管理执行上下文。多个入口执行同一业务操作时，调用维护该规则的 Service。已有公开方法能完成的操作可直接调用。例如部门 Service 决定可见数据，`get_tree_data(records)` 只组织父子关系。
 
-内部参数、中间值和结果类型由使用它们的功能维护，名称表达数据含义。按校验和使用方式选择 Pydantic、dataclass 或普通 Python 类型。内部结果与公开字段有差异时，在组装响应的位置转换。
+## 接入新应用的 HTTP 路由
 
-## 业务操作的输入与结果
-
-只需少量条件时直接传值。输入字段、含义和可写范围与操作一致时，可沿用同一个 Schema。服务端已知的身份、归属和生成值由业务操作补充。
-
-以下方法示范按主键读取和复用创建参数。这里假定调用方对全部条目具有对应权限。
+以应用包 `catalog` 中的 `api/v1/item.py` 导出 `router` 为例。文件和包使用小写下划线命名。应用在 `api/router.py` 汇总接口。
 
 ```python
-class ItemService:
+from fastapi import APIRouter
+
+from backend.app.catalog.api.v1.item import router as item_router
+from backend.core.conf import settings
+
+v1 = APIRouter(prefix=settings.FASTAPI_API_V1_PATH)
+v1.include_router(item_router, prefix='/items', tags=['条目'])
+```
+
+在 `backend/app/router.py` 导入并挂到现有的 `router`。
+
+```python
+from backend.app.catalog.api.router import v1 as catalog_v1
+
+router.include_router(catalog_v1)
+```
+
+这样 `@router.get('/{pk}')` 的默认访问路径是 `GET /api/v1/items/{pk}`。有多个相关资源时，可像 Admin 一样在 `api/v1/sys/__init__.py` 组织路由组。最终路由名称默认取函数名，在同一应用实例中保持唯一。
+
+## 按状态分页查询角色
+
+`GET /api/v1/sys/roles?status=0` 获取停用角色。下面是同一次请求在 Admin 各文件中的关键片段，省略导入和其他方法。
+
+```mermaid
+sequenceDiagram
+    participant C as 调用方
+    participant A as 角色接口
+    participant S as RoleService
+    participant D as CRUDRole
+    participant P as 分页器
+    participant DB as PostgreSQL
+    C->>A: GET /api/v1/sys/roles?status=0
+    A->>S: get_list(db, name, status)
+    S->>D: get_select(name, status)
+    D-->>S: 带筛选和排序的查询表达式
+    S->>P: paging_data(db, role_select)
+    P->>DB: 查询匹配总数和当前页
+    DB-->>P: 查询结果
+    P-->>S: 分页数据
+    S-->>A: 角色列表和分页信息
+    A-->>C: code、msg、data
+```
+
+**输入和接口**　查询模型继承 `SchemaBase`。`DependsPagination` 提供分页参数，`CurrentSession` 注入读取会话。
+
+```python
+# schema/role.py
+class RoleQueryParam(SchemaBase):
+    name: str | None = Field(None, description='角色名称')
+    status: int | None = Field(None, description='状态')
+
+
+# api/v1/sys/role.py
+@router.get('', summary='分页获取所有角色', dependencies=[DependsJwtAuth, DependsPagination])
+async def get_roles_paginated(
+    db: CurrentSession,
+    query: Annotated[RoleQueryParam, Query()],
+) -> ResponseSchemaModel[PageData[GetRoleDetail]]:
+    page_data = await role_service.get_list(db=db, name=query.name, status=query.status)
+    return response_base.success(data=page_data)
+```
+
+**业务读取和查询**　`role_dao.get_select` 只构造语句。`paging_data` 用同一筛选范围取得总数和当前页。`status=0` 是有效条件，使用 `is not None` 区分未传值。
+
+```python
+# service/role_service.py
+class RoleService:
     @staticmethod
-    async def get(*, db: AsyncSession, pk: int) -> Item:
-        item = await item_dao.get(db, pk)
-        if item is None:
-            raise errors.NotFoundError()
-        return item
-
-    @staticmethod
-    async def create(*, db: AsyncSession, obj: CreateItemParam) -> None:
-        await item_dao.create(db, obj)
+    async def get_list(*, db: AsyncSession, name: str | None, status: int | None) -> dict[str, Any]:
+        role_select = await role_dao.get_select(name=name, status=status)
+        return await paging_data(db, role_select)
 
 
-item_service = ItemService()
+role_service = RoleService()
+
+
+# crud/crud_role.py
+class CRUDRole(CRUDPlus[Role]):
+    async def get_select(self, name: str | None, status: int | None) -> Select:
+        filters = {'deleted': 0}
+        if name is not None:
+            filters['name__like'] = f'%{name}%'
+        if status is not None:
+            filters['status'] = status
+        return await self.select_order('id', **filters)
+
+
+role_dao = CRUDRole(Role)
 ```
 
-业务操作负责依赖身份、已有记录或当前状态的判断。例如，若名称必须唯一，`ItemService.create` 可以先查询同名记录，再决定是否写入。
+`CRUDPlus` 来自 `sqlalchemy_crud_plus`。复杂关联可以直接使用 SQLAlchemy 的 `select`、`join` 和 `where`，如 `CRUDRole.get_menus`。游标分页使用 `backend/common/pagination.py` 中的 `DependsCursorPagination`、`cursor_paging_data` 和 `CursorPageData[T]`，查询按稳定且可区分记录的字段排序。
+
+## 创建角色与提交事务
+
+以创建角色为例。`RequestPermission` 在角色菜单模式下写入权限标识，随后 `DependsRBAC` 执行授权。`CurrentSessionTransaction` 将同一事务会话传给业务操作。
 
 ```python
-@staticmethod
-async def create(*, db: AsyncSession, obj: CreateItemParam) -> None:
-    if await item_dao.get_by_name(db, obj.name) is not None:
-        raise errors.ConflictError(msg='名称已存在')
-    await item_dao.create(db, obj)
-```
-
-示例中的 `get_by_name` 可在 DAO 内通过 `return await self.select_model_by_column(db, name=name)` 返回匹配记录或 `None`。查询用于向调用方说明冲突，数据库按相同的唯一性范围设置约束，保证并发写入时名称仍然唯一。项目中的业务异常使用 `backend.common.exception.errors`，提示信息沿用相应翻译键。
-
-操作结果按业务目标判断。例如允许清空关联时，提交后的集合为空就符合要求，新增关联的行数也会是零。
-
-## 提供 HTTP 接口
-
-按调用方需要选择方法、路径、参数和返回值。集合读取通常用 GET，创建用 POST。更新时明确哪些字段可写，部分更新可用 `model_dump(exclude_unset=True)` 区分省略和显式空值。
-
-结构化输入通常继承 `SchemaBase`。查询常用 `*QueryParam`，创建用 `Create*Param` 或 `Add*Param`，更新用 `Update*Param`，详情用 `Get*Detail`。专用操作按实际动作命名。输出仅包含公开字段，从 ORM 属性取值时可用 `ConfigDict(from_attributes=True)`。
-
-```python
-class CreateItemParam(SchemaBase):
-    name: str = Field(min_length=1, description='名称')
-
-
-class GetItemDetail(SchemaBase):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-```
-
-以下示例中，详情要求登录，创建使用菜单权限。权限码随实际菜单或按钮配置维护。
-
-```python
-router = APIRouter()
-
-
-@router.get('/{pk}', summary='获取条目详情', dependencies=[DependsJwtAuth])
-async def get_item(db: CurrentSession, pk: int) -> ResponseSchemaModel[GetItemDetail]:
-    return response_base.success(data=await item_service.get(db=db, pk=pk))
-
-
 @router.post(
     '',
-    summary='创建条目',
-    dependencies=[Depends(RequestPermission('item:add')), DependsRBAC],
+    summary='创建角色',
+    dependencies=[Depends(RequestPermission('sys:role:add')), DependsRBAC],
 )
-async def create_item(db: CurrentSessionTransaction, obj: CreateItemParam) -> ResponseModel:
-    await item_service.create(db=db, obj=obj)
+async def create_role(db: CurrentSessionTransaction, obj: CreateRoleParam) -> ResponseModel:
+    await role_service.create(db=db, obj=obj)
     return response_base.success()
 ```
 
-- 路由组通过 `include_router` 注册前缀。新应用由 `api/router.py` 汇总，再挂到 `backend/app/router.py`。核对 `FASTAPI_API_V1_PATH`、继承的依赖和最终路由名称的唯一性。
-- 需要令牌值时注入 `CurrentToken`，仅限超级管理员时用 `DependsSuperUser`。菜单权限依赖按示例顺序声明。涉及数据范围时，传入已验证的身份或 `DataPermissionFilter` 生成的条件，在查询、更新和删除时限定实际对象。
-- 页码分页配套使用 `DependsPagination`、`paging_data(db, statement)` 和 `PageData[T]`。游标分页使用 `DependsCursorPagination`、`cursor_paging_data` 和 `CursorPageData[T]`。先落实访问范围、筛选和稳定排序，再取页和统计。
+角色业务要求有效角色名称唯一。`RoleService.create` 通过 `role_dao.get_by_name` 查询有效记录，重名时抛出 `errors.ConflictError(msg=t('error.role.exists'))`，否则调用 `role_dao.create(db, obj)`。DAO 使用 `await self.create_model(db, obj)` 写入。`Role` 上的 `(name, deleted)` 唯一约束保证并发写入遵循同一规则。
 
-## 持久化与事务
+- **输入和输出**　身份、归属等服务端已知信息由业务操作补充。部分更新可用 `obj.model_dump(exclude_unset=True)` 区分省略字段与显式空值。响应模型只声明公开字段，从 ORM 属性读取可使用 `ConfigDict(from_attributes=True)`。雪花模式下该设置也会影响 `SchemaBase` 对 `id` 的序列化。
+- **事务**　`backend/database/db.py` 的事务依赖在路由函数正常结束后提交，异常退出时回滚。自动 flush 已关闭，事务内需要生成的 ID 或查询待写入的记录时使用 `await db.flush()`。`response_base.fail()` 返回响应对象，事务仍会正常退出。要中止写入时抛出相应的业务异常。
+- **操作结果**　按调用方要达到的状态判断成功。例如替换关联集合时，空集合可以表示清空，插入行数只反映新增了多少条关联。
 
-根据数据用途选择 `backend/common/model.py` 中的基类。`MappedBase` 提供声明式映射，`DataClassBase` 增加数据类行为，`Base` 还包含时间和逻辑删除字段。常规主键 `id_key` 由 `DATABASE_PK_MODE` 决定自增或雪花 ID。
+## 模型与表结构
+
+在 `model/` 下按实体定义类，从 `model/__init__.py` 导出模型和关联表，供 `backend/utils/dynamic_import.py` 统一发现。`backend/common/model.py` 提供三种常用基类。
+
+| 基类 | 适用方式 |
+| --- | --- |
+| `MappedBase` | 声明式映射，常规主键可写作 `id: Mapped[id_key]` |
+| `DataClassBase` | 需要数据类构造行为时使用，生成的主键用 `mapped_column(init=False)` |
+| `Base` | 在数据类基础上提供时间和逻辑删除字段 |
+
+`DATABASE_PK_MODE` 决定 `id_key` 使用自增或雪花 ID。以角色模型的主键、名称和约束为例，以下省略其余字段。
 
 ```python
-class Item(DataClassBase):
-    __tablename__ = 'item'
+class Role(Base):
+    __tablename__ = 'sys_role'
+    __table_args__ = (sa.UniqueConstraint('name', 'deleted', name='uk_sys_role_name_deleted'),)
 
     id: Mapped[id_key] = mapped_column(init=False)
-    name: Mapped[str] = mapped_column(Text, comment='名称')
-
-
-class CRUDItem(CRUDPlus[Item]):
-    async def get(self, db: AsyncSession, pk: int) -> Item | None:
-        return await self.select_model(db, pk)
-
-    async def create(self, db: AsyncSession, obj: CreateItemParam) -> None:
-        await self.create_model(db, obj)
-
-
-item_dao = CRUDItem(Item)
+    name: Mapped[str] = mapped_column(sa.String(32), comment='角色名称')
 ```
 
-模型和 DAO 通常分别放在 `model/item.py` 和 `crud/crud_item.py`。从 `model/__init__.py` 导出模型或关联表，供统一发现。各实体可以独立维护同名方法。更新和删除按业务范围选择主键或条件操作，采用逻辑删除时，可见查询限定 `deleted=0`，删除时记录自身 ID 和删除时间。
+角色查询用 `deleted=0` 选取有效数据，逻辑删除把自身 ID 写入 `deleted` 并记录删除时间。同一名称因此可以再次使用。
 
-需要共同提交的写入使用同一会话，事务由入口管理。会话工厂关闭自动 flush，需要生成值或在本事务中查询待写入数据时调用 `await db.flush()`。并发条件影响写入结果时，用相应的写入条件或数据库约束保证一致性。
+API 启动会在默认库创建缺失表。修改已有表时，在保留原结构的开发库上用 `uv run fba alembic revision -m "变更说明"` 生成迁移，结合存量数据审阅脚本。`backend/alembic/versions/` 默认被 Git 忽略，交付时包含所需版本文件。初始数据位于 `backend/sql/`，已有库的数据变化随升级处理。
 
-应用启动时会创建缺失的表。已有表发生变化时，先核对旧数据和数据库版本。在保留原有结构的验证库上使用 `uv run fba alembic revision -m "变更说明"` 生成并审查差异，经授权后验证升级和读写。迁移目录默认被 Git 忽略，交付时核对版本文件。初始数据按主键模式维护，已有库需要的数据变化另行交付。
+## 业务需要的其他能力
 
-## 后台任务
+**身份和数据范围**　要求已登录的接口使用 `DependsJwtAuth`，取令牌值用 `CurrentToken`，超级管理员专用操作用 `DependsSuperUser`。接口的菜单权限码与菜单或按钮数据对应。对象可见范围由业务确定，例如 `api/v1/sys/dept.py` 的部门树用 `DataPermissionFilter(Dept)` 生成条件，Service 传给 DAO 参与筛选。按对象修改数据时将适用范围落实到实际写入。
 
-需要后台执行时，由任务接收可序列化的参数并调用所属业务操作。内置任务放在 `backend/app/task/tasks/` 下相应包的 `tasks.py` 中。项目 Worker 支持 `async def`，写入使用任务自己的事务。
+**文件上传**　Admin 的 `api/v1/sys/file.py` 直接使用 `backend/utils/file_ops.py`。路由取得 `UploadFile` 后调用 `upload_file_verify(file)` 校验文件，再用 `await upload_file(file)` 保存，返回 `/static/upload/{filename}`。这种操作可以直接组合已有能力。
 
-以下片段假定业务模块已提供 `item_service.sync`。任务函数 `sync_item` 说明同步对象，注册名 `example.sync_item` 以所属应用区分同名任务，在同一 Celery 应用内保持唯一。
+**缓存和提示**　角色菜单变更会影响关联用户的认证资料。`backend/app/admin/utils/cache.py` 的 `user_cache_manager.clear_by_role_id` 按角色找到对应用户并清理缓存。涉及缓存时，按后续请求实际使用的数据安排失效时机。业务异常位于 `backend.common.exception.errors`，翻译使用 `backend.common.i18n.t` 和 `backend/locale/` 下的语言文件。
+
+**后台业务**　请求结束后的短操作可参考登录日志使用的 `BackgroundTasks`。交给 Worker 的内置任务放在 `backend/app/task/tasks/` 对应包的 `tasks.py`。参数传递可序列化的业务数据，任务自己取得会话。以下取自 `db_log/tasks.py`，日志保留规则由 Admin 维护。
 
 ```python
-from celery import shared_task
-
-from backend.database.db import async_db_session
-
-
-@shared_task(name='example.sync_item')
-async def sync_item(item_id: int) -> None:
+@shared_task(ignore_result=True, store_errors_even_if_ignored=True)
+async def delete_db_login_log() -> str:
     async with async_db_session.begin() as db:
-        await item_service.sync(db=db, item_id=item_id)
+        await login_log_service.delete_expired(db=db)
+    return 'Success'
 ```
 
-调用方用 `sync_item.delay(item_id)` 投递任务。若任务要读取本次写入，需在事务提交成功后投递。`CurrentSessionTransaction` 在路由函数正常结束后提交，函数内调用 `flush()` 仍处于事务中。由命令管理事务时，可在 `async with async_db_session.begin()` 正常退出后投递。
+调用方可用任务的 `.delay(...)` 投递。任务需要读取刚写入的数据时，投递点放在事务提交之后。固定计划可在 `get_local_beat_schedule()` 中按任务注册名声明，运行期间维护的计划可使用调度接口。
 
-按时间触发的任务可在 `get_local_beat_schedule()` 中声明计划，`task` 填写注册名。需要运行时调整的计划可通过调度接口维护。
+## 从调用方确认结果
 
-## 验证业务结果
+对上面的筛选，使用包含两种状态的角色数据，比较省略 `status` 和传入 `status=0` 时的 `data.items` 与 `data.total`。对创建操作，提交后通过查询接口读取新角色。后台清理则看执行后符合条件的日志变化。
 
-写入后从新会话读取，访问范围变化时用不同身份核对，涉及缓存时检查后续请求。后台操作分别确认任务投递和最终业务结果。HTTP 契约变化时检查实际挂载的 OpenAPI、HTTP 状态、响应体 `code` 和字段类型，尤其是雪花 ID 和关联 ID。
-
-从根目录运行 `uv run pytest <测试路径>`。收集 `backend/` 下的测试会装配应用并更新 Redis。测试夹具将请求会话切换到 `<DATABASE_SCHEMA>_test` 库，应用启动仍会访问默认库。运行前核对这些资源和测试数据。
+从仓库根目录运行 `uv run pytest <测试路径>`。收集 `backend/` 下的测试会装配应用并更新 Redis 插件状态。`backend/conftest.py` 只将 `get_db` 和 `get_db_transaction` 注入的会话切换到 `<DATABASE_SCHEMA>_test`。启动、认证和日志等直接使用 `async_db_session` 的路径仍可访问默认库，运行前确认两库及 Redis 均可用于测试。
