@@ -17,26 +17,8 @@ Structure the project to support the business. Choose tools that simplify implem
 
 ## Working in this repository
 
-Choose the guide under [.agents/skills](.agents/skills/) that matches the requested outcome. Each guide stands on its own. For a known change, go directly to the guide for the owner of the behavior. For an unexplained symptom, start with diagnosis. For a review, choose by the object under review.
-
-When a request spans multiple responsibilities, use the relevant guidance for each part. Carry confirmed facts and decisions forward and verify the result where the parts work together.
-
-| Requested work | Guide |
-| --- | --- |
-| Analyze requirements and design an implementation plan | [design-solution](.agents/skills/design-solution/SKILL.md) |
-| Build, extend or fix a built-in application or feature | [develop-application](.agents/skills/develop-application/SKILL.md) |
-| Build, maintain, integrate or package a plugin | [develop-plugin](.agents/skills/develop-plugin/SKILL.md) |
-| Change shared framework behavior, including how the host loads plugins | [develop-framework](.agents/skills/develop-framework/SKILL.md) |
-| Trace unexpected behavior to its cause and identify where to address it | [diagnose-issue](.agents/skills/diagnose-issue/SKILL.md) |
-| Assess a requirement, proposal or implementation plan | [review-solution](.agents/skills/review-solution/SKILL.md) |
-| Assess an application, plugin, business module or technical component as a whole | [review-application](.agents/skills/review-application/SKILL.md) |
-| Review a diff, commit or set of working tree changes | [review-changes](.agents/skills/review-changes/SKILL.md) |
-| Set up, run, deploy, update or restore backend services | [deploy-backend](.agents/skills/deploy-backend/SKILL.md) |
-
-### Repository workflow
-
-- Start with the requested outcome. Trace the closest working feature in `backend/app/` or `backend/plugin/` from its entry point to its result. Reuse or adapt the parts that fit, and implement the remaining behavior in the module that owns it.
-- For framework changes, trace startup from `backend/main.py` through `backend/core/registrar.py`. Check the callers of shared code in `backend/common/` and `backend/database/`, including workers and CLI commands when affected. Check configuration sources in `backend/core/conf.py` before adding a setting.
+- For application or plugin work, start with the affected operation in `backend/app/` or `backend/plugin/`. Use nearby implementations as a reference for new functionality.
+- For framework changes, start with the capability and its callers. Trace `backend/main.py` through `backend/core/registrar.py` for API startup or component registration. Configuration sources are defined in `backend/core/conf.py`.
 - Run commands from the repository root. Use `uv sync --locked` for development dependencies, `uv run fba run` for the API and `uv run fba --help` for the project CLI. Local settings come from the environment and `backend/.env`. See `backend/.env.example` for available settings and `backend/README.md` for container deployment.
 - Run focused tests with `uv run pytest <test-path>`. Check resource targets before collecting tests under `backend/`. Importing `backend/conftest.py` assembles the app and updates plugin state in Redis. Only sessions injected through `get_db` and `get_db_transaction` use the test database override. Startup still uses the default database. Code that opens `async_db_session` directly, including JWT user loading and log writes, can also access the default database.
 - Use `uv run --group lint prek run --files <paths>` for changed files or `uv run --group lint prek run --all-files` for the full CI checks. Hooks can edit files. Review the resulting diff.
