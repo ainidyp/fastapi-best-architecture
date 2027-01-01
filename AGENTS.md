@@ -18,15 +18,15 @@ Structure the project to support the business. Choose tools that simplify implem
 ## Working in this repository
 
 - For application or plugin work, start with the affected operation in `backend/app/` or `backend/plugin/`. Use nearby implementations as a reference for new functionality.
-- For framework changes, start with the capability and its callers. Trace `backend/main.py` through `backend/core/registrar.py` for API startup or component registration. Configuration sources are defined in `backend/core/conf.py`.
+- For framework changes, start with the capability and its implementation. Follow actual callers when changing shared behavior. For API startup or component registration, trace `backend/main.py` through `backend/core/registrar.py`. Configuration sources are defined in `backend/core/conf.py`.
 - Run commands from the repository root. Use `uv sync --locked` for development dependencies, `uv run fba run` for the API and `uv run fba --help` for the project CLI. Local settings come from the environment and `backend/.env`. See `backend/.env.example` for available settings and `backend/README.md` for container deployment.
 - Run focused tests with `uv run pytest <test-path>`. Check resource targets before collecting tests under `backend/`. Importing `backend/conftest.py` assembles the app and updates plugin state in Redis. Only sessions injected through `get_db` and `get_db_transaction` use the test database override. Startup still uses the default database. Code that opens `async_db_session` directly, including JWT user loading and log writes, can also access the default database.
 - Use `uv run --group lint prek run --files <paths>` for changed files or `uv run --group lint prek run --all-files` for the full CI checks. Hooks can edit files. Review the resulting diff.
 
 ## 1. Requirements and Design
 
-- Identify the business entities, use cases, inputs, outputs, and expected outcomes before choosing data structures or implementation techniques.
-- Define completion from the caller's perspective. For a write, identify the intended state and what a subsequent read should show.
+- Understand the requested outcome and the relevant behavior, data, and constraints before choosing an implementation.
+- Define completion by the intended outcome and observable behavior. For a write, identify the intended state and what a subsequent read should show.
 - Base decisions on confirmed requirements and business facts. Use existing code, APIs, data, tests, and documentation to understand current behavior and assess the impact of changes. They do not define requirements on their own. Use an available feature when it serves the requested outcome.
 - Distinguish facts, requirements, and assumptions. Verify what you can directly and raise ambiguities that could materially change the outcome.
 - Prefer the simplest design that meets current needs. Add extension points when a concrete need arises.
@@ -91,7 +91,7 @@ Structure the project to support the business. Choose tools that simplify implem
 - Keep code and guides understandable in their own context. Local repetition is useful when it preserves a module boundary or makes a relevant constraint clear at the point of use.
 - Make every change traceable to the current request. Preserve unrelated behavior and existing work.
 - Address the underlying cause. When the design no longer fits the requirements, change the relevant structure rather than accumulating local workarounds.
-- Carry changes through the entire affected workflow, including data, APIs, callers, configuration, tests, and documentation.
+- Carry changes through the entire affected workflow.
 - Remove obsolete implementations and their associated artifacts. Base compatibility decisions on actual callers, historical data, and published contracts.
 - Report issues outside the requested scope separately. Do not expand the work without authorization.
 
@@ -100,7 +100,7 @@ Structure the project to support the business. Choose tools that simplify implem
 - Establish the goal, scope, deliverables, and acceptance criteria before implementation. Give a brief plan for multi-step tasks.
 - Determine the target design from the requirements, then compare it with the current implementation. Reuse confirmed findings rather than repeating the investigation.
 - For work spanning independent components, assess each against its own responsibilities. Preserve what already works and verify how the affected parts work together.
-- Test observable business behavior: inputs, outputs, state changes, data ownership, and necessary side effects.
+- Verify the behavior affected by the change against the intended outcome.
 - Relate each technical result to the completion condition. A row count, task ID or delivery receipt only proves the specific step that produced it.
 - Evaluate tests against the requirements and actual behavior. Keep useful tests and correct or remove obsolete ones.
 - Run related checks together. Fix the issues they reveal and rerun the affected checks.

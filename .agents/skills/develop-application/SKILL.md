@@ -5,7 +5,7 @@ description: 在 backend/app 下新建内置应用，开发、修改、修复或
 
 # 内置应用开发
 
-按业务对象和规则的归属选择应用。修改已有功能时，从对应接口、任务或命令进入，沿用已有的业务方法和数据。新建应用时，在 `backend/app/` 下建立 Python 包，按功能需要组织文件。
+按业务对象和规则的归属选择应用。修改已有功能时，从相关业务操作了解当前实现，根据目标行为确定调整范围。新建应用时，在 `backend/app/` 下建立 Python 包，按功能需要组织文件。
 
 ## 目录与命名
 
@@ -142,7 +142,5 @@ router.include_router(example_v1)
 - **后台执行**　短时请求后处理可用 `BackgroundTasks`。Worker 任务在 `backend/app/task/tasks/<包>/tasks.py` 中用 `@shared_task` 声明，支持 `async def`。传递可序列化参数，写入时用 `async with async_db_session.begin() as db`。依赖本次写入的任务在提交后投递。固定计划可在 `get_local_beat_schedule()` 中按注册名声明。
 
 ## 功能验证
-
-按本次操作确认结果。列表筛选看返回记录和总数，写入看提交后的读取，异步操作看任务完成后的业务状态。
 
 从仓库根目录运行 `uv run pytest <测试路径>`。收集 `backend/` 下的用例会装配应用并更新 Redis。测试库只覆盖通过 `get_db` 和 `get_db_transaction` 注入的会话，应用启动及直接使用 `async_db_session` 的代码仍可访问默认库。

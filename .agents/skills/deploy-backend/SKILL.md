@@ -9,7 +9,7 @@ description: 在本机、Docker Compose 或独立容器中运行后端，准备�
 
 ## 本地启动
 
-使用 Python 3.12 及以上版本和 uv。首次运行将 `backend/.env.example` 复制为 `backend/.env`，设置 `ENVIRONMENT=dev`、PostgreSQL、Redis 和 `TOKEN_SECRET_KEY`。`DATABASE_SCHEMA` 指定数据库名，默认 `fba`。进程环境变量优先于文件中的同名配置。
+使用 Python 3.12 及以上版本和 uv。本地配置使用 `backend/.env`，缺少配置文件时可从 `backend/.env.example` 创建。开发环境设置 `ENVIRONMENT=dev`、PostgreSQL、Redis 和 `TOKEN_SECRET_KEY`。`DATABASE_SCHEMA` 指定数据库名，默认 `fba`。进程环境变量优先于文件中的同名配置。
 
 ```sh
 uv sync --locked
@@ -54,7 +54,7 @@ flowchart LR
 
 ### 配置与启动
 
-将 `deploy/.env.server.example` 复制为 `deploy/.env.server`，填写容器可访问的连接地址、凭据和独立令牌密钥。API、Worker、Beat 和 Flower 把它挂载到 `/fba/backend/.env`，Exporter 通过 `env_file` 读取全部变量。
+Compose 使用 `deploy/.env.server`，缺少配置文件时可从 `deploy/.env.server.example` 创建。配置容器可访问的连接地址、凭据和独立令牌密钥。API、Worker、Beat 和 Flower 把它挂载到 `/fba/backend/.env`，Exporter 通过 `env_file` 读取全部变量。
 
 - **外部服务**　为 RabbitMQ 账号授权相应 vhost。Exporter 的 `CE_BROKER_URL` 与 Celery 使用相同的连接和 `CELERY_RABBITMQ_VHOST`。Compose 的 `wait-for-it` 等待地址单独写在 `command` 中，默认等待 `host.docker.internal` 的 5432、6379 和 5672 端口，按实际连接目标调整。
 - **生产模式**　`ENVIRONMENT=prod` 关闭 OpenAPI 和内置静态文件服务，使用 RabbitMQ 并开启遥测。Flower 的登录参数在 `deploy/supervisor/fba_celery_flower.conf` 中设置。
@@ -120,7 +120,7 @@ docker compose run --rm --no-deps -w /fba fba_server python -c "from backend.cli
 docker compose run --rm --no-deps -w /fba fba_server python -c "from backend.cli import main; main()" alembic upgrade --revision "<目标版本>"
 ```
 
-升级后通过 `current` 和相关接口对存量数据的读写确认结果。
+使用 `current` 查看升级后的数据库版本，根据本次迁移内容确认实际结果。
 
 ## 更新与维护
 
